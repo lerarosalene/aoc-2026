@@ -1,0 +1,20 @@
+{
+  "name": "aoc-2026",
+  "version": "1.0.0",
+  "description": "Solutions for AoC 2026 in TypeScript",
+  "scripts": {
+    "bundle": "node build.js",
+    "tsc": "tsc",
+    "build": "tsc && node build.js",
+    "solve": "tsc && node build.js && node --enable-source-maps dist/aoc-2026.js"
+  },
+  "keywords": [],
+  "author": "Larissa Rosalene",
+  "license": "ISC",
+  "type": "module",
+  "dependencies": {
+    "@types/node": "^26.6.11",
+    "esbuild": "^0.28.2",
+    "typescript": "^7.0.2"
+  }
+}
