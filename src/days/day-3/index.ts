@@ -1,12 +1,13 @@
+import { RotationDirection } from "../../common/rotationDirection";
+import { Vector2D } from "../../common/vec2d";
 import { createSolver } from "../../solver";
 
-interface Tree {
-  x: number;
-  y: number;
+function key(vec: Vector2D) {
+  return `${vec.x}:${vec.y}`;
 }
 
 function parse(input: string) {
-  let result: Tree[] = [];
+  let result: Vector2D[] = [];
   const lines = input
     .split("\n")
     .map((l) => l.trim())
@@ -16,7 +17,7 @@ function parse(input: string) {
     for (let x = 0; x < line.length; x++) {
       const char = line[x];
       if (char === "#") {
-        result.push({ x, y });
+        result.push(new Vector2D(x, y));
       }
     }
   }
@@ -32,8 +33,12 @@ function part1(input: string) {
   let total = 0;
   for (let i = 0; i < trees.length; i++) {
     for (let j = i + 1; j < trees.length; j++) {
-      const hasCorner1 = positions.has(`${trees[i].x}:${trees[j].y}`);
-      const hasCorner2 = positions.has(`${trees[j].x}:${trees[i].y}`);
+      const hasCorner1 = positions.has(
+        key(new Vector2D(trees[i].x, trees[j].y)),
+      );
+      const hasCorner2 = positions.has(
+        key(new Vector2D(trees[j].x, trees[i].y)),
+      );
       if (
         hasCorner1 &&
         hasCorner2 &&
@@ -60,27 +65,24 @@ function part2(input: string) {
       if (trees[j].x > trees[i].x) {
         continue;
       }
-      const mx = trees[i].x + trees[j].x;
-      const my = trees[i].y + trees[j].y;
-      const v1x = trees[i].x * 2 - mx;
-      const v1y = trees[i].y * 2 - my;
-      const c1x = mx + v1y;
-      const c1y = my - v1x;
-      if (c1x % 2 !== 0 || c1y % 2 !== 0) {
+      const m = Vector2D.add(trees[i], trees[j]);
+      const v1 = Vector2D.sub(Vector2D.mult(trees[i], 2), m);
+      const v2 = Vector2D.sub(Vector2D.mult(trees[j], 2), m);
+      const c1 = Vector2D.add(Vector2D.rot(v1, RotationDirection.Clockwise), m);
+      const c2 = Vector2D.add(Vector2D.rot(v2, RotationDirection.Clockwise), m);
+      if (c1.x % 2 !== 0 || c1.y % 2 !== 0) {
         continue;
       }
-      const hasCorner1 = positions.has(`${c1x/2}:${c1y/2}`);
-      const v2x = trees[j].x * 2 - mx;
-      const v2y = trees[j].y * 2 - my;
-      const c2x = mx + v2y;
-      const c2y = my - v2x;
-      if (c2x % 2 !== 0 || c2y % 2 !== 0) {
+      if (!positions.has(key(Vector2D.div(c1, 2)))) {
         continue;
       }
-      const hasCorner2 = positions.has(`${c2x/2}:${c2y/2}`);
-      if (hasCorner1 && hasCorner2) {
-        total++;
+      if (c2.x % 2 !== 0 || c2.y % 2 !== 0) {
+        continue;
       }
+      if (!positions.has(key(Vector2D.div(c2, 2)))) {
+        continue;
+      }
+      total++;
     }
   }
   return total;
