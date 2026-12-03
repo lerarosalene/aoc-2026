@@ -13,4 +13,8 @@
 |Day 2: Fulminating Farmland
 |✅
 |✅
+
+|Day 3: Foggy Forest
+|✅
+|✅
 |===
