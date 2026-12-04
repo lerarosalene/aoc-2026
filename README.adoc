@@ -17,4 +17,8 @@
 |Day 3: Foggy Forest
 |✅
 |✅
+
+|Day 4: Perilous Pier
+|✅
+|✅
 |===
