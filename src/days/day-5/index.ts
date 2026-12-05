@@ -93,20 +93,6 @@ function exec(number: number, button: Button) {
   }
 }
 
-function expand(from: Set<number>, buttons: Button[], limit = false) {
-  const next = new Set(from);
-  for (const button of buttons) {
-    for (const number of from) {
-      const candidate = exec(number, button);
-      if (limit && String(candidate).length > 4) {
-        continue;
-      }
-      next.add(candidate);
-    }
-  }
-  return next;
-}
-
 function parse(input: string) {
   return (
     input
@@ -119,21 +105,40 @@ function parse(input: string) {
 function part1(input: string) {
   const buttons = parse(input);
   let possible = new Set([0]);
-  possible = expand(possible, buttons);
-  possible = expand(possible, buttons);
-  possible = expand(possible, buttons);
+  let queue = [...possible];
+  for (let i = 0; i < 3; ++i) {
+    let nextQueue: number[] = [];
+    for (const item of queue) {
+      for (const button of buttons) {
+        const next = exec(item, button);
+        if (!possible.has(next)) {
+          possible.add(next);
+          nextQueue.push(next);
+        }
+      }
+    }
+    queue = nextQueue;
+  }
   return [...possible].reduce((a, b) => a + b, 0);
 }
 
 function part2(input: string) {
   const buttons = parse(input);
   let possible = new Set([0]);
-  let diff = 0;
-  do {
-    const next = expand(possible, buttons, true);
-    diff = next.size - possible.size;
-    possible = next;
-  } while (diff > 0);
+  let queue = [...possible];
+  while (queue.length > 0) {
+    let nextQueue: number[] = [];
+    for (const item of queue) {
+      for (const button of buttons) {
+        const next = exec(item, button);
+        if (String(next).length <= 4 && !possible.has(next)) {
+          possible.add(next);
+          nextQueue.push(next);
+        }
+      }
+    }
+    queue = nextQueue;
+  }
   return [...possible].reduce((a, b) => a + b, 0);
 }
 
