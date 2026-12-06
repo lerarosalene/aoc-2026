@@ -196,14 +196,40 @@ function gauss(system: number[][]) {
   return terms;
 }
 
-const useTest =
-  process.env.USE_TEST_SETUP &&
-  process.env.USE_TEST_SETUP.toLowerCase() !== "false";
+interface AnchorEntry {
+  id: number;
+  coords: Vector2D;
+}
 
-let desiredCoords1 = useTest ? new Vector2D(11, 20) : new Vector2D(47, 30);
-let desiredCoords2 = useTest ? new Vector2D(10, 22) : new Vector2D(29, 59);
-let desiredCoords3 = useTest ? new Vector2D(12, 20) : new Vector2D(56, 35);
-let targetNode = useTest ? 7 : 2026;
+interface Task {
+  anchors: AnchorEntry[];
+  unknown: number;
+}
+
+function getTask(): Task {
+  const useTest =
+    process.env.IS_TEST && process.env.IS_TEST.toLowerCase() !== "false";
+
+  if (useTest) {
+    return {
+      anchors: [
+        { id: 1, coords: new Vector2D(11, 20) },
+        { id: 2, coords: new Vector2D(10, 22) },
+        { id: 3, coords: new Vector2D(12, 20) },
+      ],
+      unknown: 7,
+    };
+  }
+
+  return {
+    anchors: [
+      { id: 1, coords: new Vector2D(47, 30) },
+      { id: 2, coords: new Vector2D(29, 59) },
+      { id: 3, coords: new Vector2D(56, 35) },
+    ],
+    unknown: 2026,
+  };
+}
 
 function part2(input: string) {
   const edges = parse(input);
@@ -238,21 +264,18 @@ function part2(input: string) {
     fillCoordinates(coordinates, orientedLayers[i], i);
   }
 
-  const node1 = coordinates.get(1);
-  const node2 = coordinates.get(2);
-  const node3 = coordinates.get(3);
-  const target = coordinates.get(targetNode);
-  assert(node1 && node2 && node3 && target);
+  const task = getTask();
+  const target = coordinates.get(task.unknown);
+  assert(target);
 
   let systemABX: number[][] = [];
-  systemABX.push([node1.x, node1.y, 1, desiredCoords1.x]);
-  systemABX.push([node2.x, node2.y, 1, desiredCoords2.x]);
-  systemABX.push([node3.x, node3.y, 1, desiredCoords3.x]);
-
   let systemCDY: number[][] = [];
-  systemCDY.push([node1.x, node1.y, 1, desiredCoords1.y]);
-  systemCDY.push([node2.x, node2.y, 1, desiredCoords2.y]);
-  systemCDY.push([node3.x, node3.y, 1, desiredCoords3.y]);
+  for (const anchor of task.anchors) {
+    const node = coordinates.get(anchor.id);
+    assert(node);
+    systemABX.push([node.x, node.y, 1, anchor.coords.x]);
+    systemCDY.push([node.x, node.y, 1, anchor.coords.y]);
+  }
 
   const [a, b, x] = gauss(systemABX);
   const [c, d, y] = gauss(systemCDY);
