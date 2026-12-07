@@ -29,4 +29,8 @@
 |Day 6: Obscured Airfield
 |✅
 |✅
+
+|Day 7: Lava Flows
+|✅
+|✅
 |===
