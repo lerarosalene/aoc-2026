@@ -10,6 +10,7 @@ async function main() {
     sourcemap: true,
     platform: "node",
     format: "esm",
+    external: ["z3-solver"],
   });
 }
 
