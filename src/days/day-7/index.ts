@@ -69,7 +69,7 @@ function parse(input: string) {
 async function solve(expressions: Array<[ID, Instruction]>, id: ID) {
   const { Context } = await init();
   const context = Context<`problem_${number}`>(`problem_7`);
-  const { Real, Eq, Sum, isRealVal } = context;
+  const { Real, Eq, Sum, isRealVal, Not, Or } = context;
   const solver = new context.Solver();
   const xCoords = new Map<ID, Arith<`problem_${number}`>>();
   const yCoords = new Map<ID, Arith<`problem_${number}`>>();
@@ -134,6 +134,11 @@ async function solve(expressions: Array<[ID, Instruction]>, id: ID) {
 
   const { denominator: xDen, numerator: xNum } = xEvaluated.value();
   const { denominator: yDen, numerator: yNum } = yEvaluated.value();
+
+  solver.add(Or(Not(Eq(xVar, xEvaluated)), Not(Eq(yVar, yEvaluated))));
+
+  const alternative = await solver.check();
+  assert(alternative === "unsat");
 
   return new Vector2D(Number(xNum) / Number(xDen), Number(yNum) / Number(yDen));
 }
