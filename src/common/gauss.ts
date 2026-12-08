@@ -49,6 +49,10 @@ function rational(num: bigint, den: bigint = 1n): Rational {
   };
 }
 
+export function toNumber(value: Rational): number {
+  return Number(value.num) / Number(value.den);
+}
+
 function fromScalar(value: Scalar): Rational {
   if (typeof value === "bigint") {
     return rational(value);

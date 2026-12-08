@@ -2,7 +2,7 @@ import assert from "node:assert";
 import { Vector2D } from "../../common/vec2d";
 import { createSolver } from "../../solver";
 import { Identity } from "../../common/identity";
-import { gauss } from "../../common/gauss";
+import { gauss, toNumber } from "../../common/gauss";
 
 type ID = string;
 
@@ -250,10 +250,7 @@ function solve(expressions: Array<[ID, Instruction]>, id: ID) {
 
   assert(xRatNum != undefined && yRatNum != undefined);
 
-  return new Vector2D(
-    Number(xRatNum.num) / Number(xRatNum.den),
-    Number(yRatNum.num) / Number(yRatNum.den),
-  );
+  return new Vector2D(toNumber(xRatNum), toNumber(yRatNum));
 }
 
 async function part1(input: string) {

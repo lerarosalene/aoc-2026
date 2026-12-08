@@ -2,6 +2,7 @@ import assert from "node:assert";
 import { createSolver } from "../../solver";
 import { Vector2D } from "../../common/vec2d";
 import { UnreachableError } from "../../unreachable";
+import { gauss, toNumber } from "../../common/gauss";
 
 type Graph = Map<number, Set<number>>;
 type Direction = "right" | "down" | "left" | "up";
@@ -168,34 +169,6 @@ function fillCoordinates(
   }
 }
 
-function gauss(system: number[][]) {
-  system.sort(
-    (a, b) => a.findIndex((x) => x !== 0) - b.findIndex((x) => x !== 0),
-  );
-  for (let i = 0; i < system.length - 1; i++) {
-    let src = system[i];
-    for (let j = i + 1; j < system.length; j++) {
-      let dst = system[j];
-      let srcTerm = src[i];
-      let dstTerm = dst[i];
-      let srcCoeff = -dstTerm;
-      let dstCoeff = srcTerm;
-      for (let n = 0; n < dst.length; n++) {
-        dst[n] = src[n] * srcCoeff + dst[n] * dstCoeff;
-      }
-    }
-  }
-  let terms: number[] = Array(system.length).fill(0);
-  for (let i = system.length - 1; i >= 0; i--) {
-    let total = system[i][system[i].length - 1];
-    for (let j = i + 1; j < system[i].length - 1; j++) {
-      total -= system[i][j] * terms[j];
-    }
-    terms[i] = total / system[i][i];
-  }
-  return terms;
-}
-
 interface AnchorEntry {
   id: number;
   coords: Vector2D;
@@ -277,8 +250,19 @@ function part2(input: string) {
     systemCDY.push([node.x, node.y, 1, anchor.coords.y]);
   }
 
-  const [a, b, x] = gauss(systemABX);
-  const [c, d, y] = gauss(systemCDY);
+  const solvedABX = gauss(systemABX);
+  const solvedCDY = gauss(systemCDY);
+
+  const aRat = solvedABX.find((row) => row[0].num !== 0n)?.[3];
+  const bRat = solvedABX.find((row) => row[1].num !== 0n)?.[3];
+  const xRat = solvedABX.find((row) => row[2].num !== 0n)?.[3];
+  const cRat = solvedCDY.find((row) => row[0].num !== 0n)?.[3];
+  const dRat = solvedCDY.find((row) => row[1].num !== 0n)?.[3];
+  const yRat = solvedCDY.find((row) => row[2].num !== 0n)?.[3];
+
+  assert(aRat && bRat && xRat && cRat && dRat && yRat);
+
+  const [a, b, x, c, d, y] = [aRat, bRat, xRat, cRat, dRat, yRat].map(toNumber);
 
   return `${a * target.x + b * target.y + x},${c * target.x + d * target.y + y}`;
 }
