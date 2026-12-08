@@ -2,7 +2,7 @@ import assert from "node:assert";
 import { Vector2D } from "../../common/vec2d";
 import { createSolver } from "../../solver";
 import { Identity } from "../../common/identity";
-import { init, type Arith } from "z3-solver";
+import { gauss } from "../../common/gauss";
 
 type ID = string;
 
@@ -66,88 +66,201 @@ function parse(input: string) {
     .map(parseLine);
 }
 
-async function solve(expressions: Array<[ID, Instruction]>, id: ID) {
-  const { Context } = await init();
-  const context = Context<`problem_${number}`>(`problem_7`);
-  const { Real, Eq, Sum, isRealVal, Not, Or } = context;
-  const solver = new context.Solver();
-  const xCoords = new Map<ID, Arith<`problem_${number}`>>();
-  const yCoords = new Map<ID, Arith<`problem_${number}`>>();
+interface VariableRegistry {
+  mapping: Map<string, number>;
+  next: number;
+}
+
+function createRegistry(): VariableRegistry {
+  return { mapping: new Map(), next: 0 };
+}
+
+function getOrRegisterVariable(registry: VariableRegistry, variable: string) {
+  const saved = registry.mapping.get(variable);
+  if (saved != undefined) {
+    return saved;
+  }
+  registry.mapping.set(variable, registry.next);
+  return registry.next++;
+}
+
+function addAtInstruction(
+  matrix: number[][],
+  width: number,
+  x: number,
+  y: number,
+  lhsX: number,
+  lhsY: number,
+) {
+  const xRow = Array<number>(width).fill(0);
+  const yRow = Array<number>(width).fill(0);
+
+  xRow[lhsX] = 1;
+  xRow[width - 1] = x;
+  yRow[lhsY] = 1;
+  yRow[width - 1] = y;
+
+  matrix.push(xRow, yRow);
+}
+
+function addFromInstruction(
+  matrix: number[][],
+  width: number,
+  x: number,
+  y: number,
+  lhsX: number,
+  lhsY: number,
+  fromX: number,
+  fromY: number,
+) {
+  const xRow = Array<number>(width).fill(0);
+  const yRow = Array<number>(width).fill(0);
+
+  xRow[lhsX] += 1;
+  xRow[fromX] -= 1;
+  xRow[width - 1] = x;
+  yRow[lhsY] += 1;
+  yRow[fromY] -= 1;
+  yRow[width - 1] = y;
+
+  matrix.push(xRow, yRow);
+}
+
+function addBetweenInstruction(
+  matrix: number[][],
+  width: number,
+  lhsX: number,
+  lhsY: number,
+  aX: number,
+  aY: number,
+  bX: number,
+  bY: number,
+) {
+  const xRow = Array<number>(width).fill(0);
+  const yRow = Array<number>(width).fill(0);
+
+  xRow[lhsX] += 2;
+  xRow[aX] -= 1;
+  xRow[bX] -= 1;
+  yRow[lhsY] += 2;
+  yRow[aY] -= 1;
+  yRow[bY] -= 1;
+
+  matrix.push(xRow, yRow);
+}
+
+function solve(expressions: Array<[ID, Instruction]>, id: ID) {
+  const xCoords = new Map<ID, number>();
+  const yCoords = new Map<ID, number>();
+  const registry = createRegistry();
 
   for (const [id, instruction] of expressions) {
-    const lhsX = xCoords.get(id) ?? Real.const(`${id}_x`);
-    const lhsY = yCoords.get(id) ?? Real.const(`${id}_y`);
+    const lhsX = xCoords.get(id) ?? getOrRegisterVariable(registry, `${id}_x`);
+    const lhsY = yCoords.get(id) ?? getOrRegisterVariable(registry, `${id}_y`);
     xCoords.set(id, lhsX);
     yCoords.set(id, lhsY);
 
     switch (instruction.kind) {
-      case "at": {
-        solver.add(Eq(lhsX, instruction.point.x));
-        solver.add(Eq(lhsY, instruction.point.y));
+      case "at":
         break;
-      }
       case "from": {
         const fromX =
-          xCoords.get(instruction.from) ?? Real.const(`${instruction.from}_x`);
+          xCoords.get(instruction.from) ??
+          getOrRegisterVariable(registry, `${instruction.from}_x`);
         const fromY =
-          yCoords.get(instruction.from) ?? Real.const(`${instruction.from}_y`);
+          yCoords.get(instruction.from) ??
+          getOrRegisterVariable(registry, `${instruction.from}_y`);
         xCoords.set(instruction.from, fromX);
         yCoords.set(instruction.from, fromY);
-        solver.add(Eq(lhsX, Sum(fromX, instruction.diff.x)));
-        solver.add(Eq(lhsY, Sum(fromY, instruction.diff.y)));
         break;
       }
       case "between": {
         const aX =
-          xCoords.get(instruction.a) ?? Real.const(`${instruction.a}_x`);
+          xCoords.get(instruction.a) ??
+          getOrRegisterVariable(registry, `${instruction.a}_x`);
         const aY =
-          yCoords.get(instruction.a) ?? Real.const(`${instruction.a}_y`);
+          yCoords.get(instruction.a) ??
+          getOrRegisterVariable(registry, `${instruction.a}_y`);
         const bX =
-          xCoords.get(instruction.b) ?? Real.const(`${instruction.b}_x`);
+          xCoords.get(instruction.b) ??
+          getOrRegisterVariable(registry, `${instruction.b}_x`);
         const bY =
-          yCoords.get(instruction.b) ?? Real.const(`${instruction.b}_y`);
+          yCoords.get(instruction.b) ??
+          getOrRegisterVariable(registry, `${instruction.b}_y`);
         xCoords.set(instruction.a, aX);
         yCoords.set(instruction.a, aY);
         xCoords.set(instruction.b, bX);
         yCoords.set(instruction.b, bY);
-        solver.add(Eq(lhsX.mul(2), Sum(aX, bX)));
-        solver.add(Eq(lhsY.mul(2), Sum(aY, bY)));
         break;
       }
     }
   }
 
-  const sat = await solver.check();
-  if (sat !== "sat") {
-    throw new Error(`Unsat`);
+  const matrixWidth = registry.next + 1;
+  const matrix = Array<number[]>();
+  for (const [id, instruction] of expressions) {
+    const lhsX = xCoords.get(id);
+    const lhsY = yCoords.get(id);
+    assert(lhsX != undefined && lhsY != undefined);
+
+    switch (instruction.kind) {
+      case "at": {
+        const { x, y } = instruction.point;
+        addAtInstruction(matrix, matrixWidth, x, y, lhsX, lhsY);
+        break;
+      }
+      case "from": {
+        const fromX = xCoords.get(instruction.from);
+        const fromY = yCoords.get(instruction.from);
+        assert(fromX != undefined && fromY != undefined);
+        const { x, y } = instruction.diff;
+        addFromInstruction(matrix, matrixWidth, x, y, lhsX, lhsY, fromX, fromY);
+        break;
+      }
+      case "between": {
+        const aX = xCoords.get(instruction.a);
+        const aY = yCoords.get(instruction.a);
+        const bX = xCoords.get(instruction.b);
+        const bY = yCoords.get(instruction.b);
+        assert(
+          aX != undefined &&
+            aY != undefined &&
+            bX != undefined &&
+            bY != undefined,
+        );
+        addBetweenInstruction(matrix, matrixWidth, lhsX, lhsY, aX, aY, bX, bY);
+        break;
+      }
+    }
   }
 
-  const xVar = xCoords.get(id);
-  const yVar = yCoords.get(id);
+  const solved = gauss(matrix);
 
-  assert(xVar && yVar);
+  const resultX = xCoords.get(id);
+  const resultY = yCoords.get(id);
 
-  const xEvaluated = solver.model().eval(xVar, true);
-  const yEvaluated = solver.model().eval(yVar, true);
+  assert(resultX != undefined && resultY != undefined);
 
-  assert(isRealVal(xEvaluated) && isRealVal(yEvaluated));
+  const xRatNum = solved.find((row) => row[resultX].num != 0n)?.[
+    matrixWidth - 1
+  ];
+  const yRatNum = solved.find((row) => row[resultY].num != 0n)?.[
+    matrixWidth - 1
+  ];
 
-  const { denominator: xDen, numerator: xNum } = xEvaluated.value();
-  const { denominator: yDen, numerator: yNum } = yEvaluated.value();
+  assert(xRatNum != undefined && yRatNum != undefined);
 
-  solver.add(Or(Not(Eq(xVar, xEvaluated)), Not(Eq(yVar, yEvaluated))));
-
-  const alternative = await solver.check();
-  assert(alternative === "unsat");
-
-  return new Vector2D(Number(xNum) / Number(xDen), Number(yNum) / Number(yDen));
+  return new Vector2D(
+    Number(xRatNum.num) / Number(xRatNum.den),
+    Number(yRatNum.num) / Number(yRatNum.den),
+  );
 }
 
 async function part1(input: string) {
   return await Identity.of(input)
     .map(parse)
     .map(($) => solve($, "SHOVEL"))
-    .map(($) => $.then((vec) => `${vec.x},${vec.y}`))
+    .map(($) => `${$.x},${$.y}`)
     .unwrap();
 }
 
@@ -155,7 +268,7 @@ async function part2(input: string) {
   return await Identity.of(input)
     .map(parse)
     .map(($) => solve($, "X"))
-    .map(($) => $.then((vec) => `${vec.x},${vec.y}`))
+    .map(($) => `${$.x},${$.y}`)
     .unwrap();
 }
 
