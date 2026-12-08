@@ -58,6 +58,10 @@ function fromScalar(value: Scalar): Rational {
     return rational(value);
   }
 
+  if (value === 0) {
+    return ZERO;
+  }
+
   if (!Number.isFinite(value)) {
     throw new RangeError("Expected a finite number");
   }
