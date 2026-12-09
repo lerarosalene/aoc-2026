@@ -2,15 +2,25 @@ import { join } from "path";
 import { build } from "esbuild";
 
 async function main() {
-  await build({
+  const params = {
     entryPoints: [join("src", "index.ts")],
     bundle: true,
-    minify: false,
-    outfile: join("dist", "aoc-2026.js"),
     sourcemap: true,
     platform: "node",
     format: "esm",
     external: ["z3-solver"],
+  };
+
+  await build({
+    ...params,
+    minify: false,
+    outfile: join("dist", "aoc-2026.js"),
+  });
+
+  await build({
+    ...params,
+    minify: true,
+    outfile: join("dist", "aoc-2026.min.js"),
   });
 }
 
