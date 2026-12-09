@@ -42,8 +42,6 @@ const prices: Record<string, number> = {
   J: 13,
 };
 
-const directions: Direction[] = ["top", "right", "bottom", "left"];
-
 type ConnectionStatus = "possible" | "forced" | "forbidden";
 
 function getConnectionStatus(
@@ -168,6 +166,122 @@ function deduce(board: Board) {
   }
 }
 
+function cellKey(point: Vector2D) {
+  return `${point.x}:${point.y}`;
+}
+
+function dfsHelper(
+  board: Board,
+  targetSize: number,
+  visited: Set<string>,
+  position: Vector2D,
+  previousDirection: Direction | null,
+  mapping: Map<string, string>,
+  startFrom: Vector2D,
+): Map<string, string> | null {
+  if (
+    visited.size === targetSize &&
+    Math.abs(position.x - startFrom.x) + Math.abs(position.y - startFrom.y) ===
+      1
+  ) {
+    return mapping;
+  }
+  const currentCell = board.cells[position.y][position.x];
+  let outgoingDirections: Direction[] =
+    currentCell === "."
+      ? ["top", "right", "bottom", "left"]
+      : connections[currentCell];
+  assert(outgoingDirections);
+  outgoingDirections = outgoingDirections.filter((d) => {
+    const nextPoint = Vector2D.add(position, vectors[d]);
+    if (visited.has(cellKey(nextPoint))) {
+      return false;
+    }
+    if (nextPoint.x < 0 || nextPoint.x >= board.width) {
+      return false;
+    }
+    if (nextPoint.y < 0 || nextPoint.y >= board.height) {
+      return false;
+    }
+    const nextCell = board.cells[nextPoint.y][nextPoint.x];
+    if (nextCell === "#") {
+      return false;
+    }
+    if (nextCell === ".") {
+      return true;
+    }
+    const incomingDirections = connections[nextCell].map((d) => opposites[d]);
+    return incomingDirections.includes(d);
+  });
+
+  for (const direction of outgoingDirections) {
+    const nextPoint = Vector2D.add(position, vectors[direction]);
+    const currentCell = board.cells[position.y][position.x];
+    const nextMapping = currentCell === "." ? new Map(mapping) : mapping;
+    if (currentCell === "." && previousDirection != null) {
+      let backwardsDirection = opposites[previousDirection];
+      const entry = Object.entries(connections).find(
+        (entry) =>
+          entry[1].includes(backwardsDirection) && entry[1].includes(direction),
+      );
+      if (!entry) {
+        throw new Error(`Impossible state`);
+      }
+      nextMapping.set(cellKey(position), entry[0]);
+    }
+    const result = dfsHelper(
+      board,
+      targetSize,
+      new Set([...visited, cellKey(nextPoint)]),
+      nextPoint,
+      direction,
+      nextMapping,
+      startFrom,
+    );
+    if (result != null) {
+      return result;
+    }
+  }
+
+  return null;
+}
+
+function findStartingPoint(board: Board) {
+  for (let x = 0; x < board.width; x++) {
+    for (let y = 0; y < board.height; y++) {
+      if (board.cells[y][x] !== "#") {
+        return new Vector2D(x, y);
+      }
+    }
+  }
+  throw new Error(`Board is all walls`);
+}
+
+function getTargetSize(board: Board) {
+  let target = 0;
+  for (let x = 0; x < board.width; x++) {
+    for (let y = 0; y < board.height; y++) {
+      if (board.cells[y][x] !== "#") {
+        target++;
+      }
+    }
+  }
+  return target;
+}
+
+function solve(board: Board) {
+  const start = findStartingPoint(board);
+  return dfsHelper(
+    board,
+    getTargetSize(board),
+    new Set([cellKey(start)]),
+    start,
+    null,
+    new Map(),
+    start,
+  );
+}
+
 function part1(input: string) {
   const board = parse(input);
   deduce(board);
@@ -175,7 +289,16 @@ function part1(input: string) {
 }
 
 function part2(input: string) {
-  return "TODO";
+  const board = parse(input);
+  deduce(board);
+  const mapping = solve(board);
+  assert(mapping);
+  for (const [key, value] of mapping) {
+    const [x, y] = key.split(":").map((p) => Number(p));
+    board.cells[y][x] = value;
+  }
+  deduce(board);
+  return evaluate(board);
 }
 
 export const D9Solver = createSolver(part1, part2);
