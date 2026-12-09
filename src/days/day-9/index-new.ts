@@ -21,11 +21,14 @@ interface Node {
   symbol: Cell;
   key: string;
   edges: Set<string>;
+  component: number | null;
 }
 
 interface Graph {
   edges: Map<string, Edge>;
   nodes: Map<string, Node>;
+  components: Map<number, Set<string>>;
+  lastComponentId: number;
 }
 
 type Trace = "F" | "J" | "7" | "L" | "-" | "|";
@@ -209,11 +212,22 @@ function canConnectNodes(from: Node, to: Node) {
 
 function createNode(pos: Vector2D, symbol: string): Node {
   assert(isAvailableCell(symbol));
-  return { position: pos, symbol, key: pointKey(pos), edges: new Set() };
+  return {
+    position: pos,
+    symbol,
+    key: pointKey(pos),
+    edges: new Set(),
+    component: null,
+  };
 }
 
 function createGraph(): Graph {
-  return { edges: new Map(), nodes: new Map() };
+  return {
+    edges: new Map(),
+    nodes: new Map(),
+    components: new Map(),
+    lastComponentId: 0,
+  };
 }
 
 function addEdge(graph: Graph, edge: Edge) {
@@ -245,6 +259,78 @@ function addNode(graph: Graph, node: Node) {
   graph.nodes.set(node.key, node);
 }
 
+function fillComponent(graph: Graph, node: Node) {
+  assert(node.component === null);
+  graph.lastComponentId++;
+  const component = new Set<string>();
+  graph.components.set(graph.lastComponentId, component);
+  const visited = new Set<string>([node.key]);
+  let queue: string[] = [node.key];
+  while (queue.length) {
+    const nextQueue: string[] = [];
+    for (const nodeId of queue) {
+      const node = graph.nodes.get(nodeId);
+      assert(node);
+      node.component = graph.lastComponentId;
+      component.add(node.key);
+      for (const edgeId of node.edges) {
+        const edge = graph.edges.get(edgeId);
+        assert(edge);
+        if (!edge.isForcing) {
+          continue;
+        }
+        const from = pointKey(edge.from);
+        const to = pointKey(edge.to);
+        if (!visited.has(from)) {
+          visited.add(from);
+          nextQueue.push(from);
+        }
+        if (!visited.has(to)) {
+          visited.add(to);
+          nextQueue.push(to);
+        }
+      }
+    }
+    queue = nextQueue;
+  }
+}
+
+function fillComponents(graph: Graph) {
+  graph.components = new Map();
+  graph.lastComponentId = 0;
+  graph.nodes.forEach((node) => {
+    node.component = null;
+  });
+
+  for (const node of graph.nodes.values()) {
+    if (isTrace(node.symbol) && node.component === null) {
+      fillComponent(graph, node);
+    }
+  }
+}
+
+function mergeComponents(graph: Graph, a: number, b: number) {
+  graph.lastComponentId++;
+  const component = new Set<string>();
+  const componentId = graph.lastComponentId;
+  graph.components.set(componentId, component);
+
+  const prevComponentA = graph.components.get(a);
+  const prevComponentB = graph.components.get(b);
+
+  assert(prevComponentA && prevComponentB);
+
+  for (const nodeId of [...prevComponentA, ...prevComponentB]) {
+    const node = graph.nodes.get(nodeId);
+    assert(node);
+    node.component = componentId;
+    component.add(node.key);
+  }
+
+  graph.components.delete(a);
+  graph.components.delete(b);
+}
+
 function parse(input: string): Board {
   const cells = input
     .split("\n")
@@ -266,6 +352,33 @@ function trivialDeduceStep(graph: Graph) {
         if (!edge.isForcing) {
           edge.isForcing = true;
           progress = true;
+
+          const fromNode = graph.nodes.get(pointKey(edge.from));
+          const toNode = graph.nodes.get(pointKey(edge.to));
+
+          assert(fromNode && toNode);
+          if (fromNode.component !== null && toNode.component !== null) {
+            mergeComponents(graph, fromNode.component, toNode.component);
+          } else if (fromNode.component !== null && toNode.component === null) {
+            const component = graph.components.get(fromNode.component);
+            assert(component);
+            toNode.component = fromNode.component;
+            component.add(toNode.key);
+          } else if (fromNode.component === null && toNode.component !== null) {
+            const component = graph.components.get(toNode.component);
+            assert(component);
+            fromNode.component = toNode.component;
+            component.add(fromNode.key);
+          } else {
+            graph.lastComponentId++;
+            const component = new Set<string>();
+            const componentId = graph.lastComponentId;
+            graph.components.set(componentId, component);
+            component.add(fromNode.key);
+            component.add(toNode.key);
+            fromNode.component = componentId;
+            toNode.component = componentId;
+          }
         }
       }
       continue;
@@ -283,6 +396,28 @@ function trivialDeduceStep(graph: Graph) {
       }
     }
   }
+  return progress;
+}
+
+function componentDeduceStep(graph: Graph) {
+  let progress = false;
+  for (const edge of [...graph.edges.values()]) {
+    if (edge.isForcing) {
+      continue;
+    }
+    const fromNode = graph.nodes.get(pointKey(edge.from));
+    const toNode = graph.nodes.get(pointKey(edge.to));
+    assert(fromNode && toNode);
+    if (
+      fromNode.component !== null &&
+      fromNode.component === toNode.component &&
+      graph.components.size > 1
+    ) {
+      removeEdge(graph, edge);
+      progress = true;
+    }
+  }
+
   return progress;
 }
 
@@ -367,4 +502,13 @@ function part1(input: string) {
   return evaluate(board);
 }
 
-export const D9Solver = createSolver(part1);
+function part2(input: string) {
+  const board = parse(input);
+  const graph = createGraphFromBoard(board);
+  fillComponents(graph);
+  while (trivialDeduceStep(graph) || componentDeduceStep(graph));
+  fillBoardFromGraph(board, graph);
+  return evaluate(board);
+}
+
+export const D9Solver = createSolver(part1, part2);
