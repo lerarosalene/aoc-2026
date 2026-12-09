@@ -494,6 +494,18 @@ function fillBoardFromGraph(board: Board, graph: Graph) {
   }
 }
 
+function isBoardFull(board: Board) {
+  for (let x = 0; x < board.width; x++) {
+    for (let y = 0; y < board.height; y++) {
+      const cell = board.cells[y][x];
+      if (cell !== "#" && !isTrace(cell)) {
+        return false;
+      }
+    }
+  }
+  return true;
+}
+
 function part1(input: string) {
   const board = parse(input);
   const graph = createGraphFromBoard(board);
@@ -508,6 +520,7 @@ function part2(input: string) {
   fillComponents(graph);
   while (trivialDeduceStep(graph) || componentDeduceStep(graph));
   fillBoardFromGraph(board, graph);
+  assert(isBoardFull(board));
   return evaluate(board);
 }
 
