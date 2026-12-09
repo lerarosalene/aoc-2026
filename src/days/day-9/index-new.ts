@@ -286,8 +286,7 @@ function trivialDeduceStep(graph: Graph) {
   return progress;
 }
 
-function part1(input: string) {
-  const board = parse(input);
+function createGraphFromBoard(board: Board) {
   const graph = createGraph();
 
   for (let x = 0; x < board.width; x++) {
@@ -331,8 +330,10 @@ function part1(input: string) {
     }
   }
 
-  while (trivialDeduceStep(graph));
+  return graph;
+}
 
+function fillBoardFromGraph(board: Board, graph: Graph) {
   for (const node of graph.nodes.values()) {
     const edges = [...node.edges].map((key) => graph.edges.get(key));
     assert(edges.every((edge) => edge != null));
@@ -356,7 +357,13 @@ function part1(input: string) {
       board.cells[node.position.y][node.position.x] = trace;
     }
   }
+}
 
+function part1(input: string) {
+  const board = parse(input);
+  const graph = createGraphFromBoard(board);
+  while (trivialDeduceStep(graph));
+  fillBoardFromGraph(board, graph);
   return evaluate(board);
 }
 
