@@ -37,4 +37,8 @@
 |Day 8: Word Pass
 |✅
 |✅
+
+|Day 9: Peaceful Parlor
+|✅
+|✅
 |===
