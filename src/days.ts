@@ -7,6 +7,7 @@ import { D5Solver } from "./days/day-5";
 import { D6Solver } from "./days/day-6";
 import { D7Solver } from "./days/day-7";
 import { D8Solver } from "./days/day-8";
+import { D9Solver } from "./days/day-9";
 
 export const days = new Map<number, Solver>();
 
@@ -18,3 +19,4 @@ days.set(5, D5Solver);
 days.set(6, D6Solver);
 days.set(7, D7Solver);
 days.set(8, D8Solver);
+days.set(9, D9Solver);
