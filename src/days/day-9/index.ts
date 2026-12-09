@@ -310,6 +310,9 @@ function fillComponents(graph: Graph) {
 }
 
 function mergeComponents(graph: Graph, a: number, b: number) {
+  if (a === b) {
+    return;
+  }
   graph.lastComponentId++;
   const component = new Set<string>();
   const componentId = graph.lastComponentId;
