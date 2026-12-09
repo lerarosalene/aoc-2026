@@ -465,6 +465,7 @@ function createGraphFromBoard(board: Board) {
     }
   }
 
+  fillComponents(graph);
   return graph;
 }
 
@@ -517,7 +518,6 @@ function part1(input: string) {
 function part2(input: string) {
   const board = parse(input);
   const graph = createGraphFromBoard(board);
-  fillComponents(graph);
   while (trivialDeduceStep(graph) || componentDeduceStep(graph));
   fillBoardFromGraph(board, graph);
   assert(isBoardFull(board));
