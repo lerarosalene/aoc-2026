@@ -45,4 +45,8 @@
 |Day 10: Icy Expanse
 |✅
 |✅
+
+|Day 11: Sprawling Warehouse
+|✅
+|✅
 |===
