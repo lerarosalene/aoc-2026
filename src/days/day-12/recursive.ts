@@ -31,11 +31,13 @@ function solveDirection(
       return state.cost;
     }
     const neighbours = graph.edges.get(state.node);
-    assert(neighbours);
+    if (!neighbours) {
+      continue;
+    }
     for (const [neighbour, cost] of neighbours) {
       const nextCost = state.cost + cost;
       const current = costs.get(neighbour);
-      if (current != undefined && nextCost > current) {
+      if (current != undefined && nextCost >= current) {
         continue;
       }
       queue.push({ node: neighbour, cost: nextCost });
